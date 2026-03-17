@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Rail Booking Portal</title>
+  <link rel="stylesheet" href="style.css">
+  <script>
+    if (!localStorage.getItem('user')) {
+      window.location.replace('login1.html');
+    }
+  </script>
+</head>
+
+<body>
+  <header>
+    <h1>E-RAIL BOOKING SYSTEM</h1>
+  </header>
+
+  <div class="search-box">
+    <h2>Search Trains</h2>
+    <form action="dashboard1.html" method="GET" onsubmit="return goToDashboard();">
+      <label for="from">From Station</label>
+      <input list="stations" id="from" placeholder="Enter station name" required>
+
+      <label for="to">To Station</label>
+      <input list="stations" id="to" placeholder="Enter station name" required>
+
+      <datalist id="stations">
+        <option value="Chennai">
+        <option value="Bangalore">
+        <option value="Hyderabad">
+        <option value="Mumbai">
+        <option value="Delhi">
+        <option value="Kolkata">
+        <option value="Ahmedabad">
+        <option value="Pune">
+        <option value="Coimbatore">
+        <option value="Jaipur">
+      </datalist>
+
+      <label for="date">Journey Date</label>
+      <input type="date" id="date" required>
+
+      <label for="class">Class</label>
+      <select id="class" required>
+        <option value="Sleeper">Sleeper (SL)</option>
+        <option value="3AC">3A</option>
+        <option value="2AC">2A</option>
+        <option value="1AC">1A</option>
+        <option value="CC">Chair Car (CC)</option>
+      </select>
+
+      <label for="quota">Quota</label>
+      <select id="quota" required>
+        <option value="General">General</option>
+        <option value="Tatkal">Tatkal</option>
+        <option value="Ladies">Ladies</option>
+        <option value="Senior">Senior Citizen</option>
+      </select>
+
+      <button type="submit">Search Trains</button>
+    </form>
+  </div>
+
+  <script>
+    function goToDashboard() {
+      const searchData = {
+        from: document.getElementById('from').value,
+        to: document.getElementById('to').value,
+        date: document.getElementById('date').value,
+        class: document.getElementById('class').value,
+        quota: document.getElementById('quota').value
+      };
+      localStorage.setItem('searchData', JSON.stringify(searchData));
+      return true;
+    }
+  </script>
+</body>
+
+</html>

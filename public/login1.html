@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>E-Rail Login</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>E-Rail</h1>
+    <p>Indian Railway Reservation System</p>
+  </header>
+
+  <img src="https://images.unsplash.com/photo-1558975046-df39e7abcf36" class="banner" alt="Railway Banner"/>
+
+  <div class="container">
+    <h2 style="text-align:center;">Login</h2>
+    <input id="username" placeholder="Email" />
+    <input id="password" type="password" placeholder="Password" />
+    <button onclick="login()">Login</button>
+
+    <div class="section">
+      <h2 style="text-align:center;">Register</h2>
+      <input id="reg_name" placeholder="Full Name" />
+      <input id="reg_phone" placeholder="Phone Number" />
+      <input id="reg_email" placeholder="Email" />
+      <input id="reg_password" type="password" placeholder="Password" />
+      <button onclick="register()">Register</button>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:3000/api';
+
+    function login() {
+      fetch(`${API}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value.trim()
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        alert(data.message);
+        if (data.user) {
+          localStorage.setItem('user', JSON.stringify(data.user));
+          window.location.href = 'dashboard1.html';
+        }
+      });
+    }
+
+    function register() {
+  const name = document.getElementById('reg_name').value.trim();
+  const phone = document.getElementById('reg_phone').value.trim();
+  const email = document.getElementById('reg_email').value.trim();
+  const password = document.getElementById('reg_password').value.trim();
+
+  // Phone number validation (10 digits only)
+  const phoneRegex = /^[6-9]\d{9}$/;
+  if (!phoneRegex.test(phone)) {
+    alert("Please enter a valid 10-digit Indian phone number starting with 6-9.");
+    return;
+  }
+
+  fetch(`${API}/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, phone, email, password })
+  })
+  .then(res => res.json())
+  .then(data => alert(data.message));
+}
+
+  </script>
+</body>
+</html>

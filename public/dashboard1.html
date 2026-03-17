@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Rail Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <header>
+    <h1>E-Rail</h1>
+    <p>Book Your Train Tickets</p>
+  </header>
+
+  <img src="https://images.unsplash.com/photo-1608138072651-7cc7310187a2" class="banner" alt="Train Banner" />
+
+  <div class="container">
+    <h2>Welcome, <span id="userName"></span>!</h2>
+    <button onclick="logout()">Logout</button>
+
+    <h3>Search for Trains</h3>
+    <form onsubmit="return updateSearch();">
+      <label for="from">From Station</label>
+      <input type="text" id="from" placeholder="Enter source station" required>
+
+      <label for="to">To Station</label>
+      <input type="text" id="to" placeholder="Enter destination station" required>
+
+      <label for="date">Journey Date</label>
+      <input type="date" id="date" required>
+
+      <label for="class">Class</label>
+      <select id="class" required>
+        <option value="Sleeper">Sleeper (SL)</option>
+        <option value="3AC">3A</option>
+        <option value="2AC">2A</option>
+        <option value="1AC">1A</option>
+        <option value="CC">Chair Car (CC)</option>
+      </select>
+
+      <label for="quota">Quota</label>
+      <select id="quota" required>
+        <option value="General">General</option>
+        <option value="Tatkal">Tatkal</option>
+        <option value="Ladies">Ladies</option>
+        <option value="Senior">Senior Citizen</option>
+      </select>
+
+      <button type="submit">Search Trains</button>
+    </form>
+
+    <h3>Matching Trains</h3>
+    <div id="trainSearchList"></div>
+
+    <h3>Your Bookings</h3>
+    <button onclick="loadReservations()">View My Bookings</button>
+    <div id="reservationList"></div>
+  </div>
+
+  <script>
+    window.onload = function () {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('date').setAttribute('min', today);
+    };
+    const API = 'http://localhost:3000/api';
+    const user = JSON.parse(localStorage.getItem('user'));
+    const userId = user?.user_id || user?.id;
+    let filters = JSON.parse(localStorage.getItem('searchData'));
+
+    if (!user || !userId) {
+      alert("Please login first.");
+      window.location.href = "login1.html";
+    } else {
+      document.getElementById('userName').innerText = user.user_name || user.name;
+
+      if (filters) {
+        loadSearchTrains();
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = "login1.html";
+    }
+
+    function updateSearch() {
+      filters = {
+        from: document.getElementById('from').value.trim(),
+        to: document.getElementById('to').value.trim(),
+        date: document.getElementById('date').value,
+        class: document.getElementById('class').value,
+        quota: document.getElementById('quota').value
+      };
+      localStorage.setItem('searchData', JSON.stringify(filters));
+      loadSearchTrains();
+      return false;
+    }
+
+    function loadSearchTrains() {
+      if (!filters) return;
+
+      fetch(`${API}/trains?from=${filters.from}&to=${filters.to}`)
+        .then(res => res.json())
+        .then(data => {
+          const classFare = {
+            "Sleeper": 250,
+            "3AC": 500,
+            "2AC": 800,
+            "1AC": 1200,
+            "CC": 600
+          };
+
+          let html = '';
+          if (data.length === 0) {
+            html = `<p>No matching trains found.</p>`;
+          } else {
+            data.forEach(train => {
+              html += `
+              <div class="train-card">
+                <div class="train-info">
+                  <strong>${train.train_name}</strong><br>
+                  Route: ${train.source} → ${train.destination}<br>
+                  Departure: ${train.departure_time} | Arrival: ${train.arrival_time}<br>
+                  Seats Available: ${train.total_seats}<br>
+                  Fare: ₹${classFare[filters.class]}
+                </div>
+                <button onclick="bookTrain(${train.train_id}, ${classFare[filters.class]})">Book</button>
+              </div>`;
+            });
+          }
+
+          document.getElementById('trainSearchList').innerHTML = html;
+        })
+        .catch(err => {
+          console.error('Train fetch error:', err);
+          document.getElementById('trainSearchList').innerHTML = `<p>Error fetching train data. Check your backend server.</p>`;
+        });
+    }
+
+    function bookTrain(train_id, fare) {
+      const reservation = {
+        user_id: userId,
+        train_id: train_id,
+        reservation_date: filters.date,
+        travel_class: filters.class,
+        quota: filters.quota,
+        seats_reserved: 1,
+        total_amount: fare,
+        status: "Confirmed"
+      };
+
+      fetch(`${API}/reserve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reservation)
+      })
+        .then(res => res.json())
+        .then(data => {
+          alert('Booking confirmed!');
+          localStorage.setItem('ticketData', JSON.stringify(data.ticket));
+          document.getElementById('trainSearchList').innerHTML = '';
+          window.location.href = 'ticket.html';
+        })
+        .catch(err => {
+          console.error('Booking error:', err);
+          alert('Failed to book the train. Try again.');
+        });
+    }
+
+    function loadReservations() {
+      fetch(`${API}/reservations/${userId}`)
+        .then(res => res.json())
+        .then(data => {
+          let html = '';
+          if (data.length === 0) {
+            html = '<p>No bookings found.</p>';
+          } else {
+            data.forEach(res => {
+              html += `
+              <div class="train-card">
+                <div class="train-info">
+                  <strong>${res.train_name}</strong><br>
+                  From: ${res.source}<br>
+                  To: ${res.destination}<br>
+                  Date: ${res.reservation_date}<br>
+                  Class: ${res.travel_class}, Quota: ${res.quota}<br>
+                  Seats: ${res.seats_reserved}<br>
+                  Fare: ₹${res.total_amount}<br>
+                  Status: ${res.status}
+                  ${res.status === 'Confirmed' ? `<button onclick="cancelReservation(${res.reservation_id})">Cancel</button>` : ''}
+                </div>
+              </div>`;
+            });
+          }
+          document.getElementById('reservationList').innerHTML = html;
+        })
+        .catch(err => {
+          console.error('Reservation fetch error:', err);
+          document.getElementById('reservationList').innerHTML = `<p>Error loading your bookings.</p>`;
+        });
+    }
+
+    function cancelReservation(reservationId) {
+      if (!confirm("Are you sure you want to cancel this ticket?")) return;
+
+      fetch(`${API}/cancel/${reservationId}`, {
+        method: 'PUT'
+      })
+        .then(res => res.json())
+        .then(data => {
+          alert(data.message);
+          loadReservations();
+        })
+        .catch(err => {
+          console.error('Cancel error:', err);
+          alert('Failed to cancel the ticket.');
+        });
+    }
+  </script>
+</body>
+
+</html>

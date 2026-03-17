@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>E-Rail Ticket Confirmation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>E-Rail</h1>
+    <p>Ticket Confirmation</p>
+  </header>
+
+  <div class="container">
+    <h2>Ticket Details</h2>
+    <table class="ticket-info">
+      <tr><th>Passenger Name</th><td id="pname"></td></tr>
+      <tr><th>Train Name</th><td id="tname"></td></tr>
+      <tr><th>From</th><td id="from"></td></tr>
+      <tr><th>To</th><td id="to"></td></tr>
+      <tr><th>Date of Journey</th><td id="date"></td></tr>
+      <tr><th>Class</th><td id="class"></td></tr>
+      <tr><th>Seats</th><td id="seats"></td></tr>
+      <tr><th>Fare</th><td id="fare"></td></tr>
+      <tr><th>Status</th><td id="status">Confirmed</td></tr>
+    </table>
+    <div id="cancelInfo" style="color:red;font-weight:bold;text-align:center;margin-top:10px;"></div>
+
+    <a href="#" class="print-btn" onclick="window.print()">Print Ticket</a>
+  </div>
+
+  <div class="container">
+    <h2>Recent Bookings</h2>
+    <div id="recentBookings"></div>
+  </div>
+
+  <script>
+    const formatDate = (d) => {
+      if (!d) return 'N/A';
+      const dateObj = new Date(d);
+      if (isNaN(dateObj)) return d;
+      return dateObj.toLocaleDateString();
+    };
+
+    const user = JSON.parse(localStorage.getItem('user'));
+    const stored = JSON.parse(localStorage.getItem('ticketData'));
+
+    if (!user || !user.id) {
+      alert("User not logged in.");
+      window.location.href = "login1.html";
+    } else {
+      const userId = user.id || user.user_id;
+      const updateUI = (data) => {
+        const journeyDate = data.journey_date || data.reservation_date || data.date || 'N/A';
+        document.getElementById('pname').innerText = user.user_name;
+        document.getElementById('tname').innerText = data.train_name;
+        document.getElementById('from').innerText = data.from || data.source;
+        document.getElementById('to').innerText = data.to || data.destination;
+        document.getElementById('date').innerText = formatDate(journeyDate);
+        document.getElementById('class').innerText = data.travel_class;
+        document.getElementById('seats').innerText = data.seats_reserved;
+        document.getElementById('fare').innerText = '₹' + data.total_amount;
+        document.getElementById('status').innerText = data.status || 'Confirmed';
+
+        const ticketStatus = (data.status || '').toLowerCase();
+        const trainStatus = (data.train_status || '').toLowerCase();
+        const cancelInfo = document.getElementById('cancelInfo');
+
+        if (ticketStatus === 'cancelled' && trainStatus === 'cancelled') {
+          cancelInfo.innerText = '❌ This ticket was cancelled because the train was cancelled by Indian Railways.';
+        } else if (ticketStatus === 'cancelled') {
+          cancelInfo.innerText = '❌ This ticket has been cancelled.';
+        } else if (trainStatus === 'cancelled') {
+          cancelInfo.innerText = '🚫 Warning: The train has been cancelled.';
+        } else {
+          cancelInfo.innerText = '';
+        }
+      };
+
+      if (stored && stored.train_name) {
+        updateUI(stored);
+      } else {
+        fetch(`/api/reservations/${userId}`)
+          .then(res => res.json())
+          .then(bookings => {
+            if (bookings && bookings.length > 0) {
+              const latest = bookings[0];
+              updateUI(latest);
+            } else {
+              document.querySelector("table").innerHTML = "<tr><td colspan='2'>No ticket found.</td></tr>";
+            }
+          })
+          .catch(err => {
+            console.error("Error fetching ticket:", err);
+          });
+      }
+
+      fetch(`/api/reservations/${userId}`)
+        .then(res => res.json())
+        .then(bookings => {
+          const list = document.getElementById('recentBookings');
+          if (!bookings.length) {
+            list.innerHTML = "<p>No recent bookings found.</p>";
+            return;
+          }
+          bookings.slice(-5).reverse().forEach(r => {
+            const div = document.createElement('div');
+            div.innerHTML = `<hr><strong>Train:</strong> ${r.train_name} (${r.source} → ${r.destination})<br>
+                             <strong>Date:</strong> ${formatDate(r.journey_date || r.reservation_date)}<br>
+                             <strong>Seats:</strong> ${r.seats_reserved}<br>
+                             <strong>Status:</strong> ${r.status}`;
+            list.appendChild(div);
+          });
+        });
+    }
+  </script>
+</body>
+</html>
